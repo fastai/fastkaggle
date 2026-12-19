@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fastkaggle"
-dynamic = ["version"]
 description = "Kaggling for fast kagglers!"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +12,7 @@ authors = [{name = "Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['machine-learning', 'kaggle', 'fastai', 'nbdev']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 2 - Pre-Alpha", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=1.8', 'kaggle>=2']
+version = "0.0.10"
 
 [project.urls]
 Repository = "https://github.com/fastai/fastkaggle"
@@ -21,9 +21,6 @@ Documentation = "https://fastai.github.io/fastkaggle/"
 
 [project.entry-points.fastship]
 fastkaggle = "fastkaggle._modidx:d"
-[tool.setuptools.dynamic]
-version = {attr = "fastkaggle.__version__"}
-
 [tool.setuptools.packages.find]
 include = ["fastkaggle"]
 
