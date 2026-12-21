@@ -36,20 +36,17 @@ def setup_comp(competition, install=''):
     if iskaggle:
         if install: os.system(f'pip install -Uqq {install}')
         return Path('../input')/competition
-    else:
-        path = Path(competition)
-        api = import_kaggle()
-        if not path.exists():
-            import zipfile
-            api.competition_download_cli(str(competition))
-            zipfile.ZipFile(f'{competition}.zip').extractall(str(competition))
-        return path
+    path = Path(competition)
+    if not path.exists():
+        import zipfile
+        import_kaggle().competition_download_cli(str(competition))
+        zipfile.ZipFile(f'{competition}.zip').extractall(str(competition))
+    return path
 
 # %% #000fb819
 def competition_submit(file_name, message, competition):
     "Submit `file_name` to `competition`, returning the submission response"
-    api = import_kaggle()
-    return api.competition_submit(file_name, message, competition)
+    return import_kaggle().competition_submit(file_name, message, competition)
 
 # %% #701de7d2
 def nb_meta(user, id, title, file, competition=None, private=True, gpu=False, internet=True, linked_datasets=None):
@@ -66,8 +63,7 @@ def push_notebook(user, id, title, file, path='.', competition=None, private=Tru
     path = Path(path)
     path.mkdir(exist_ok=True, parents=True)
     with open(path/'kernel-metadata.json', 'w') as f: json.dump(meta, f, indent=2)
-    api = import_kaggle()
-    return api.kernels_push(str(path))
+    return import_kaggle().kernels_push(str(path))
 
 # %% #d6d8645a
 def check_ds_exists(
@@ -136,25 +132,38 @@ def push_dataset(
     version_comment # Comment associated with this dataset update
 ):
     "Push dataset update to kaggle. Dataset path must contain dataset metadata file"
-    api = import_kaggle()
-    api.dataset_create_version(str(dataset_path), version_comment, dir_mode='zip', quiet=True)
+    import_kaggle().dataset_create_version(str(dataset_path), version_comment, dir_mode='zip', quiet=True)
 
 # %% #ac1e9da3
 def get_local_ds_ver(
     lib_path, # Local path dataset is stored in
     lib # Name of library (ie "fastcore")
 ):
-    "Checks a local copy of kaggle dataset for library version number"
-    wheel_lib_name = lib.replace('-','_')
-    local_path = Path(lib_path)/f"library-{lib}"
-    lib_whl = local_path.ls().filter(lambda x: wheel_lib_name in x.name.lower())
-    if 1==len(lib_whl): return re.search(rf"(?<={wheel_lib_name}-)[\d+.]+\d", lib_whl[0].name.lower())[0]
-    elif 0<len(local_path.ls().filter(lambda x: 'dist' in x.name)):
-        lib_whl = (local_path/'dist').ls().filter(lambda x: wheel_lib_name in x.name.lower())
-        if 1==len(lib_whl): return re.search(rf"(?<={wheel_lib_name}-)[\d+.]+\d", lib_whl[0].name.lower())[0]
-    return None
+    "Return the version of the unique matching wheel or source archive in the dataset root or its dist folder."
+    root = Path(lib_path)/f'library-{lib}'
+    name = re.sub(r'[-_.]+', '_', lib)
+    pattern = re.compile(rf'{re.escape(name)}-([^-]+)(?:-.*\.whl|\.tar\.gz|\.zip)', re.I)
+    for d in root, root/'dist':
+        versions = [m[1] for p in d.glob('*') if (m := pattern.fullmatch(p.name))]
+        if len(versions)==1: return versions[0]
 
 # %% #cca6b4f2
+def _dataset_path(lib_path, title):
+    if not title or title == '..' or Path(title).name != title: raise ValueError(f'Expected a dataset name, got {title!r}')
+    return Path(lib_path)/title
+
+def _fetch_dataset(path, username, prefix):
+    slug = f'{username}/{path.name}'
+    if path.exists(): shutil.rmtree(path)
+    print(f'{prefix}Downloading or Creating Dataset')
+    if check_ds_exists(slug): get_dataset(path, slug, force=True)
+    else: mk_dataset(path, path.name, force=True)
+    print(f'{prefix}Checking dataset version against pip')
+
+def _clear_dataset(path, retain):
+    for item in path.ls():
+        if item.name not in retain: item.delete()
+
 def create_libs_datasets(
     libs, # library or list of libraries to create datasets for (ie 'fastcore' or ['fastcore','fastkaggle'])
     lib_path, # Local path to dl/create dataset
@@ -162,29 +171,19 @@ def create_libs_datasets(
     clear_after=False # Delete local copies after sync with kaggle?
 ):
     "For each library, create or update a kaggle dataset with the latest version"
-    retain = ["dataset-metadata.json"]
     for lib in L(libs):
         title = f"library-{lib}"
-        local_path = Path(lib_path)/title
+        local_path = _dataset_path(lib_path, title)
         print(f"{lib} | Processing as {title} at {local_path}")
-        if local_path.exists(): shutil.rmtree(local_path)
-
-        print(f"{lib} | Downloading or Creating Dataset")
-        if check_ds_exists(f"{username}/{title}"): get_dataset(local_path, f"{username}/{title}", force=True)
-        else: mk_dataset(local_path, title, force=True)
-
-        print(f"{lib} | Checking dataset version against pip")
-        ver_local_orig = get_local_ds_ver(lib_path, lib)
-        for item in local_path.ls():
-            if item.name not in retain:
-                if item.is_dir(): shutil.rmtree(item)
-                else: item.unlink()
+        _fetch_dataset(local_path, username, f'{lib} | ')
+        orig = get_local_ds_ver(lib_path, lib)
+        _clear_dataset(local_path, ['dataset-metadata.json'])
         get_pip_library(local_path, lib)
-        ver_local_new = get_local_ds_ver(lib_path, lib)
-        if ver_local_new != ver_local_orig or (ver_local_new is None and ver_local_orig is None):
-            print(f"{lib} | Updating {lib} in Kaggle from {ver_local_orig} to {ver_local_new}")
-            push_dataset(local_path, ifnone(ver_local_new, "Version Unknown"))
-        else: print(f"{lib} | Kaggle dataset already up to date {ver_local_orig} to {ver_local_new}")
+        new = get_local_ds_ver(lib_path, lib)
+        if new is None or new != orig:
+            print(f"{lib} | Updating {lib} in Kaggle from {orig} to {new}")
+            push_dataset(local_path, ifnone(new, "Version Unknown"))
+        else: print(f"{lib} | Kaggle dataset already up to date {orig} to {new}")
         if clear_after: shutil.rmtree(local_path)
         print(f"{lib} | Complete")
 
@@ -198,20 +197,11 @@ def create_requirements_dataset(
     version_notes="New Update" # Comment associated with this dataset update
 ):
     "Download everything needed in a `requirements.txt` file to a dataset and upload to kaggle"
-    local_path = Path(lib_path)/title
+    local_path = _dataset_path(lib_path, title)
     print(f"Processing {title} at {local_path}")
-    if local_path.exists(): shutil.rmtree(local_path)
-
-    print("-----Downloading or Creating Dataset")
-    if check_ds_exists(f"{username}/{title}"): get_dataset(local_path, f"{username}/{title}", force=True)
-    else: mk_dataset(local_path, title, force=True)
-
-    print("-----Checking dataset version against pip")
+    _fetch_dataset(local_path, username, '-----')
     orig_ds = local_path.ls().sorted()
-    for item in local_path.ls():
-        if item.name not in retain:
-            if item.is_dir(): shutil.rmtree(item)
-            else: item.unlink()
+    _clear_dataset(local_path, retain)
     get_pip_libraries(local_path, req_fpath)
     new_ds = local_path.ls().sorted()
 

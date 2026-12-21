@@ -26,7 +26,6 @@ include = ["fastkaggle"]
 
 [tool.fastship]
 to-meta = ["export"]
-branch = 'master'
 math = "dollars"
 title = "fastkaggle"
 site-url = "https://fastai.github.io/fastkaggle"
