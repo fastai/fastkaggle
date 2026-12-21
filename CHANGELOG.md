@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.10
+
+### Bug Fixes
+
+- Restrict dataset replacement and fix package matching ([#22](https://github.com/fastai/fastkaggle/pull/22)), thanks to [@jph00](https://github.com/jph00)
+
+
 
 ## 0.0.8
 
