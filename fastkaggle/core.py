@@ -148,17 +148,17 @@ def get_local_ds_ver(
         if len(versions)==1: return versions[0]
 
 # %% #cca6b4f2
-def _dataset_path(lib_path, title):
+def _fetch_dataset(lib_path, title, username, prefix):
     if not title or title == '..' or Path(title).name != title: raise ValueError(f'Expected a dataset name, got {title!r}')
-    return Path(lib_path)/title
-
-def _fetch_dataset(path, username, prefix):
-    slug = f'{username}/{path.name}'
+    path = Path(lib_path)/title
+    print(f'{prefix}Processing {title} at {path}')
+    slug = f'{username}/{title}'
     if path.exists(): shutil.rmtree(path)
     print(f'{prefix}Downloading or Creating Dataset')
     if check_ds_exists(slug): get_dataset(path, slug, force=True)
-    else: mk_dataset(path, path.name, force=True)
+    else: mk_dataset(path, title, force=True)
     print(f'{prefix}Checking dataset version against pip')
+    return path
 
 def _clear_dataset(path, retain):
     for item in path.ls():
@@ -172,10 +172,7 @@ def create_libs_datasets(
 ):
     "For each library, create or update a kaggle dataset with the latest version"
     for lib in L(libs):
-        title = f"library-{lib}"
-        local_path = _dataset_path(lib_path, title)
-        print(f"{lib} | Processing as {title} at {local_path}")
-        _fetch_dataset(local_path, username, f'{lib} | ')
+        local_path = _fetch_dataset(lib_path, f'library-{lib}', username, f'{lib} | ')
         orig = get_local_ds_ver(lib_path, lib)
         _clear_dataset(local_path, ['dataset-metadata.json'])
         get_pip_library(local_path, lib)
@@ -197,9 +194,7 @@ def create_requirements_dataset(
     version_notes="New Update" # Comment associated with this dataset update
 ):
     "Download everything needed in a `requirements.txt` file to a dataset and upload to kaggle"
-    local_path = _dataset_path(lib_path, title)
-    print(f"Processing {title} at {local_path}")
-    _fetch_dataset(local_path, username, '-----')
+    local_path = _fetch_dataset(lib_path, title, username, '-----')
     orig_ds = local_path.ls().sorted()
     _clear_dataset(local_path, retain)
     get_pip_libraries(local_path, req_fpath)
