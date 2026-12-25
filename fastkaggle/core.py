@@ -86,11 +86,11 @@ def mk_dataset(
     dataset_path = Path(dataset_path)
     dataset_path.mkdir(exist_ok=force,parents=True)
     api = import_kaggle()
-    api.dataset_initialize(str(dataset_path))
-    md = json.load(open(dataset_path/'dataset-metadata.json'))
+    metadata = Path(api.dataset_initialize(str(dataset_path)))
+    md = json.loads(metadata.read_text())
     md['title'] = title
-    md['id'] = md['id'].replace('INSERT_SLUG_HERE',title)
-    json.dump(md, open(dataset_path/'dataset-metadata.json','w'), indent=2)
+    md['id'] = md['id'].replace('INSERT_SLUG_HERE', title)
+    metadata.write_text(json.dumps(md, indent=2))
     if upload:
         (dataset_path/'empty.txt').touch()
         api.dataset_create_new(str(dataset_path), public=True, dir_mode='zip', quiet=True)
