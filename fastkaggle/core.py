@@ -10,7 +10,7 @@ __all__ = ['iskaggle', 'import_kaggle', 'setup_comp', 'competition_submit', 'nb_
            'create_libs_datasets', 'create_requirements_dataset']
 
 # %% #5615b393
-import json,shutil
+import json,shutil,shlex
 from fastcore.utils import *
 from requests.exceptions import HTTPError
 
@@ -115,7 +115,7 @@ def get_pip_library(
     pip_cmd="pip" # pip base to use (ie "pip3" or "pip")
 ):
     "Download the whl files for `pip_library` and store in `dataset_path`"
-    run(f"{pip_cmd} download {pip_library} -d {dataset_path}")
+    run(*shlex.split(pip_cmd), 'download', pip_library, '-d', dataset_path)
 
 # %% #4a3b42d8
 def get_pip_libraries(
@@ -124,7 +124,7 @@ def get_pip_libraries(
     pip_cmd="pip" # pip base to use (ie "pip3" or "pip")
 ):
     "Download whl files for a `requirements.txt` file and store in `dataset_path`"
-    run(f"{pip_cmd} download -r {requirements_path} -d {dataset_path}")
+    run(*shlex.split(pip_cmd), 'download', '-r', requirements_path, '-d', dataset_path)
 
 # %% #54e7f79b
 def push_dataset(
