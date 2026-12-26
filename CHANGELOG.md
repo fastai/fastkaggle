@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.11
+
+### Bug Fixes
+
+- Preserve spaces in pip requirements and download paths ([#23](https://github.com/fastai/fastkaggle/pull/23)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.10
 
 ### Bug Fixes
